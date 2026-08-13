@@ -121,7 +121,7 @@ class YoutubePlayerParams {
   /// Whether timed-text resource requests should be exposed through
   /// [YoutubePlayerValue.timedText].
   ///
-  /// This is supported on Android and iOS. Defaults to true.
+  /// This is supported on Android, iOS, and macOS. Defaults to true.
   final bool enableTimedTextTracking;
 
   /// Uses the privacy-enhanced `youtube-nocookie.com` domain instead of `youtube.com`.

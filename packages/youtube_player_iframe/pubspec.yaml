@@ -43,6 +43,10 @@ flutter:
         pluginClass: YoutubePlayerIframePlugin
       ios:
         pluginClass: YoutubePlayerIframePlugin
+        sharedDarwinSource: true
+      macos:
+        pluginClass: YoutubePlayerIframePlugin
+        sharedDarwinSource: true
       web:
         default_package: youtube_player_iframe_web
 

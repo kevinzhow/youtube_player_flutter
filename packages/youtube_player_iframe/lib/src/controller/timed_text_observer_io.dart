@@ -23,7 +23,12 @@ const _observerScript =
     if (!url || !url.includes('timedtext')) return;
 
     try {
-      window.$_bridgeName.postMessage(JSON.stringify({
+      const bridge = window.$_bridgeName ||
+        (window.webkit && window.webkit.messageHandlers &&
+          window.webkit.messageHandlers.$_bridgeName);
+      if (!bridge) return;
+
+      bridge.postMessage(JSON.stringify({
         timedText: url,
         userAgent: navigator.userAgent || null,
         cookies: document.cookie || null,
@@ -74,7 +79,10 @@ final class _IoTimedTextObserver implements TimedTextObserver {
 
   @override
   Future<void> attach(WebViewController controller) async {
-    if (_isAttached || (!Platform.isAndroid && !Platform.isIOS)) return;
+    if (_isAttached ||
+        (!Platform.isAndroid && !Platform.isIOS && !Platform.isMacOS)) {
+      return;
+    }
 
     final platform = controller.platform;
     final webViewIdentifier = switch (platform) {

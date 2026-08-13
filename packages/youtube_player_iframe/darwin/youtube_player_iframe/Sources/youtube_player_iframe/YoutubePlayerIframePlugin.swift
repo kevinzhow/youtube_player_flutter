@@ -1,6 +1,13 @@
-import Flutter
 import Foundation
 import WebKit
+
+#if os(iOS)
+  import Flutter
+#elseif os(macOS)
+  import FlutterMacOS
+#else
+  #error("Unsupported platform.")
+#endif
 
 public final class YoutubePlayerIframePlugin: NSObject, FlutterPlugin {
   private static let channelName = "youtube_player_iframe/timed_text_observer"
@@ -17,9 +24,14 @@ public final class YoutubePlayerIframePlugin: NSObject, FlutterPlugin {
   }
 
   public static func register(with registrar: FlutterPluginRegistrar) {
+    #if os(iOS)
+      let messenger = registrar.messenger()
+    #else
+      let messenger = registrar.messenger
+    #endif
     let channel = FlutterMethodChannel(
       name: channelName,
-      binaryMessenger: registrar.messenger()
+      binaryMessenger: messenger
     )
     let instance = YoutubePlayerIframePlugin(channel: channel, registrar: registrar)
     registrar.addMethodCallDelegate(instance, channel: channel)
@@ -85,35 +97,47 @@ public final class YoutubePlayerIframePlugin: NSObject, FlutterPlugin {
       return nil
     }
 
-    let registrarSelector = NSSelectorFromString(
-      "webViewForIdentifier:withPluginRegistrar:"
-    )
-    if externalAPI.responds(to: registrarSelector) {
+    #if os(iOS)
+      let registrarSelector = NSSelectorFromString(
+        "webViewForIdentifier:withPluginRegistrar:"
+      )
+      if externalAPI.responds(to: registrarSelector) {
+        return invokeWebViewGetter(
+          externalAPI,
+          selector: registrarSelector,
+          identifier: identifier,
+          registry: registrar
+        )
+      }
+
+      // webview_flutter_wkwebview < 3.26 exposes the same stable API with a
+      // FlutterPluginRegistry. The registrar's backing engine is that registry.
+      let engineSelector = NSSelectorFromString("flutterEngine")
+      guard
+        (registrar as AnyObject).responds(to: engineSelector),
+        let engine = (registrar as AnyObject)
+          .perform(engineSelector)?
+          .takeUnretainedValue()
+      else {
+        return nil
+      }
       return invokeWebViewGetter(
         externalAPI,
-        selector: registrarSelector,
+        selector: NSSelectorFromString("webViewForIdentifier:withPluginRegistry:"),
         identifier: identifier,
-        registry: registrar
+        registry: engine
       )
-    }
-
-    // webview_flutter_wkwebview < 3.26 exposes the same stable API with a
-    // FlutterPluginRegistry. The registrar's backing engine is that registry.
-    let engineSelector = NSSelectorFromString("flutterEngine")
-    guard
-      (registrar as AnyObject).responds(to: engineSelector),
-      let engine = (registrar as AnyObject)
-        .perform(engineSelector)?
-        .takeUnretainedValue()
-    else {
-      return nil
-    }
-    return invokeWebViewGetter(
-      externalAPI,
-      selector: NSSelectorFromString("webViewForIdentifier:withPluginRegistry:"),
-      identifier: identifier,
-      registry: engine
-    )
+    #else
+      guard let registry = registrar.viewController as? FlutterPluginRegistry else {
+        return nil
+      }
+      return invokeWebViewGetter(
+        externalAPI,
+        selector: NSSelectorFromString("webViewForIdentifier:withPluginRegistry:"),
+        identifier: identifier,
+        registry: registry
+      )
+    #endif
   }
 
   private func invokeWebViewGetter(
@@ -164,8 +188,8 @@ public final class YoutubePlayerIframePlugin: NSObject, FlutterPlugin {
       return
     }
 
-    let reportedUserAgent = payload["userAgent"] as? String
-    let reportedCookies = payload["cookies"] as? String
+    let reportedUserAgent = (payload["userAgent"] as? String)?.nonEmpty
+    let reportedCookies = (payload["cookies"] as? String)?.nonEmpty
     webView.configuration.websiteDataStore.httpCookieStore.getAllCookies {
       [weak self, weak webView] cookies in
       guard let self, let webView else { return }
@@ -176,7 +200,7 @@ public final class YoutubePlayerIframePlugin: NSObject, FlutterPlugin {
         .map { "\($0.name)=\($0.value)" }
         .joined(separator: "; ")
       let userAgent: Any
-      if let value = webView.customUserAgent ?? reportedUserAgent {
+      if let value = webView.customUserAgent?.nonEmpty ?? reportedUserAgent {
         userAgent = value
       } else {
         userAgent = NSNull()
@@ -226,6 +250,10 @@ public final class YoutubePlayerIframePlugin: NSObject, FlutterPlugin {
     let schemeMatches = !cookie.isSecure || url.scheme == "https"
     return domainMatches && pathMatches && schemeMatches
   }
+}
+
+extension String {
+  fileprivate var nonEmpty: String? { isEmpty ? nil : self }
 }
 
 private final class TimedTextMessageHandler: NSObject, WKScriptMessageHandler {
