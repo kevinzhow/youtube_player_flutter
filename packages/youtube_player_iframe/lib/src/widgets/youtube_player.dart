@@ -14,6 +14,7 @@ import '../controller/youtube_player_controller.dart';
 import '../enums/player_state.dart';
 import '../enums/thumbnail_format.dart';
 import '../enums/thumbnail_quality.dart';
+import '../helpers/player_render_mode.dart';
 import '../helpers/platform.dart';
 import '../helpers/youtube_value_builder.dart';
 import '../player_params.dart';
@@ -33,6 +34,7 @@ class YoutubePlayer extends StatefulWidget {
     this.enableFullScreenOnVerticalDrag = true,
     this.keepAlive = false,
     this.autoFullScreen = true,
+    this.useInlinePlayerOnMobile = false,
     this.thumbnailQuality = .high,
     this.thumbnailFormat = .webp,
     this.initParams,
@@ -82,6 +84,15 @@ class YoutubePlayer extends StatefulWidget {
   ///
   /// Default is true.
   final bool autoFullScreen;
+
+  /// Renders the mobile WebView in the normal widget tree instead of an
+  /// [OverlayPortal].
+  ///
+  /// Enable this when an ancestor must clip, transform, or handle gestures
+  /// over the player. Built-in mobile fullscreen relies on the overlay, so
+  /// inline mode should be paired with [autoFullScreen] set to false and
+  /// fullscreen managed by the surrounding app.
+  final bool useInlinePlayerOnMobile;
 
   /// If provided, used instead of [YoutubePlayerController.params] during initialization.
   /// Allows wrappers to force-override params (e.g. hide native controls) without
@@ -143,14 +154,19 @@ class _YoutubePlayerState extends State<YoutubePlayer>
   // exception.  Deferring WebViewWidget creation by one extra frame gives the
   // engine time to finish cleaning up stale views before new ones are created.
   bool _webViewReady = !kDebugMode;
+  late final bool _usesMobileOverlay;
 
   @override
   void initState() {
     super.initState();
     _controller = widget.controller;
+    _usesMobileOverlay = shouldUseYoutubePlayerMobileOverlay(
+      isMobile: isMobile,
+      useInlinePlayerOnMobile: widget.useInlinePlayerOnMobile,
+    );
     _initPlayer();
 
-    if (isMobile) {
+    if (_usesMobileOverlay) {
       _instances.add(this);
       WidgetsBinding.instance.addObserver(this);
       _valueSub = _controller.stream.listen(_onValueChanged);
@@ -163,13 +179,13 @@ class _YoutubePlayerState extends State<YoutubePlayer>
         SchedulerBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           setState(() => _webViewReady = true);
-          if (isMobile) {
+          if (_usesMobileOverlay) {
             _updatePlayerRect();
             _overlayController.show();
           }
         });
       } else {
-        if (isMobile) {
+        if (_usesMobileOverlay) {
           _updatePlayerRect();
           _overlayController.show();
         }
@@ -240,13 +256,18 @@ class _YoutubePlayerState extends State<YoutubePlayer>
     if (widget.backgroundColor != oldWidget.backgroundColor) {
       _updateBackgroundColor(widget.backgroundColor);
     }
+
+    assert(
+      widget.useInlinePlayerOnMobile == oldWidget.useInlinePlayerOnMobile,
+      'Changing useInlinePlayerOnMobile requires recreating YoutubePlayer.',
+    );
   }
 
   @override
   void dispose() {
     _transitionTimer?.cancel();
     _valueSub?.cancel();
-    if (isMobile) {
+    if (_usesMobileOverlay) {
       _instances.remove(this);
       WidgetsBinding.instance.removeObserver(this);
     }
@@ -295,7 +316,7 @@ class _YoutubePlayerState extends State<YoutubePlayer>
   Widget build(BuildContext context) {
     super.build(context);
 
-    if (!isMobile) {
+    if (!_usesMobileOverlay) {
       final webView = _webViewReady
           ? WebViewWidget(
               controller: _controller.webViewController,

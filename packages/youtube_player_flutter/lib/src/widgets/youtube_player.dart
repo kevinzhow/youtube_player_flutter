@@ -64,6 +64,7 @@ class YoutubePlayer extends StatefulWidget {
     this.keepAlive = false,
     this.autoFullScreen = true,
     this.enableFullScreenOnVerticalDrag = true,
+    this.useInlinePlayerOnMobile = false,
   });
 
   /// Controls the player. Create via [YoutubePlayerController.fromVideoId]
@@ -99,6 +100,14 @@ class YoutubePlayer extends StatefulWidget {
 
   /// Enable swiping up/down on the player to toggle fullscreen.
   final bool enableFullScreenOnVerticalDrag;
+
+  /// Renders the mobile WebView in the normal widget tree instead of an
+  /// overlay.
+  ///
+  /// Enable this when an ancestor must clip, transform, or handle gestures
+  /// over the player. Pair it with [autoFullScreen] set to false and manage
+  /// fullscreen in the surrounding app.
+  final bool useInlinePlayerOnMobile;
 
   @override
   State<YoutubePlayer> createState() => _YoutubePlayerState();
@@ -156,12 +165,13 @@ class _YoutubePlayerState extends State<YoutubePlayer>
             showFullscreenButton: false,
           );
 
-    // On mobile, the player WebView lives inside an OverlayPortal managed by
-    // iframe's YoutubePlayer. Controls must also be in that overlay so they
-    // render above the WebView. On desktop and web, a simple Stack suffices.
+    final usesMobileOverlay = _isMobile && !widget.useInlinePlayerOnMobile;
+
+    // In mobile overlay mode controls must share the overlay with the WebView.
+    // Inline mobile, desktop, and web builders can wrap the player directly.
     Widget Function(BuildContext, bool)? controlsBuilder;
     if (!kIsWeb) {
-      if (_isMobile && widget.builder != null) {
+      if (usesMobileOverlay && widget.builder != null) {
         controlsBuilder = (ctx, _) => OverlayControllerScope(
           overlayController: _overlayCtrl,
           child: GestureDetector(
@@ -192,13 +202,14 @@ class _YoutubePlayerState extends State<YoutubePlayer>
       enableFullScreenOnVerticalDrag: widget.enableFullScreenOnVerticalDrag,
       keepAlive: _isMobile || widget.keepAlive,
       autoFullScreen: widget.autoFullScreen,
+      useInlinePlayerOnMobile: widget.useInlinePlayerOnMobile,
       initParams: initParams,
       controlsBuilder: controlsBuilder,
     );
 
     // On non-mobile with a custom builder, hand the bare iframe player to
     // the builder so the user controls the entire layout.
-    if (!_isMobile && widget.builder != null) {
+    if (!usesMobileOverlay && widget.builder != null) {
       return widget.builder!(context, iframePlayer, widget.controller);
     }
 
