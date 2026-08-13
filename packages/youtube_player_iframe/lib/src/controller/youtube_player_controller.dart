@@ -14,6 +14,9 @@ import 'package:youtube_player_iframe/src/iframe_api/src/functions/video_informa
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 import 'js_bridge.dart';
+import 'timed_text_observer.dart';
+import 'timed_text_observer_stub.dart'
+    if (dart.library.io) 'timed_text_observer_io.dart';
 import 'webview_platform_stub.dart'
     if (dart.library.io) 'webview_platform_io.dart';
 import 'youtube_player_event_handler.dart';
@@ -76,6 +79,11 @@ class YoutubePlayerController implements YoutubePlayerIFrameAPI {
       webViewController: webViewController,
       isReady: () => _eventHandler.isReady,
     );
+
+    _timedTextObserver = createTimedTextObserver(
+      observerId: '${playerId}_${identityHashCode(this)}',
+      onResource: _onTimedTextResource,
+    );
   }
 
   /// Creates a [YoutubePlayerController] and initializes the player with [videoId].
@@ -128,6 +136,7 @@ class YoutubePlayerController implements YoutubePlayerIFrameAPI {
 
   late final YoutubePlayerEventHandler _eventHandler;
   late final JsBridge _bridge;
+  late final TimedTextObserver _timedTextObserver;
 
   final StreamController<YoutubePlayerValue> _valueController =
       StreamController.broadcast();
@@ -266,7 +275,7 @@ class YoutubePlayerController implements YoutubePlayerIFrameAPI {
   Future<void> init() async {
     await load(
       params: params,
-      baseUrl: kIsWeb ? Uri.base.origin : (params.origin ?? params.host),
+      baseUrl: kIsWeb ? Uri.base.origin : params.resolvedBaseUrl,
       id: playerId,
     );
 
@@ -281,9 +290,7 @@ class YoutubePlayerController implements YoutubePlayerIFrameAPI {
   }) async {
     await load(
       params: params,
-      baseUrl:
-          baseUrl ??
-          (kIsWeb ? Uri.base.origin : (params.origin ?? params.host)),
+      baseUrl: baseUrl ?? (kIsWeb ? Uri.base.origin : params.resolvedBaseUrl),
       id: playerId,
     );
 
@@ -298,6 +305,12 @@ class YoutubePlayerController implements YoutubePlayerIFrameAPI {
     String? baseUrl,
     String id = 'player',
   }) async {
+    if (params.enableTimedTextTracking) {
+      await _timedTextObserver.attach(webViewController);
+    } else {
+      await _timedTextObserver.close();
+    }
+
     final platform = kIsWeb ? 'web' : defaultTargetPlatform.name.toLowerCase();
     final playerData = {
       'playerId': id,
@@ -343,6 +356,20 @@ class YoutubePlayerController implements YoutubePlayerIFrameAPI {
       error: error,
       metaData: metaData,
     );
+    _valueController.add(_value);
+  }
+
+  void _onTimedTextResource(TimedTextResource resource) {
+    if (_valueController.isClosed) return;
+
+    final nextValue = _value.copyWith(
+      timedText: resource.timedText,
+      userAgent: resource.userAgent,
+      cookies: resource.cookies,
+    );
+    if (nextValue == _value) return;
+
+    _value = nextValue;
     _valueController.add(_value);
   }
 
@@ -546,6 +573,11 @@ class YoutubePlayerController implements YoutubePlayerIFrameAPI {
     return _bridge.run('unMute');
   }
 
+  /// Completely unloads the captions modules from the current player.
+  Future<void> disableCaptions() {
+    return _bridge.eval('disableCaptions();');
+  }
+
   @override
   Future<int> get volume async {
     final volume = await _bridge.runWithResult('getVolume');
@@ -662,6 +694,7 @@ class YoutubePlayerController implements YoutubePlayerIFrameAPI {
         // Player may be in an errored or disposed state; ignore stop failure.
       }
     }
+    await _timedTextObserver.close();
     await webViewController.removeJavaScriptChannel(playerId);
     await _eventHandler.videoStateController.close();
     await _valueController.close();

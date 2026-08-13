@@ -120,7 +120,7 @@
           if (typeof player[fn] !== 'function') throw new Error('Unknown player method: ' + fn);
           return argsStr ? player[fn](JSON.parse(argsStr)) : player[fn]();
         }
-        var globalAllowlist = { getVideoData: getVideoData, getPlaylist: getPlaylist, getAvailablePlaybackRates: getAvailablePlaybackRates };
+        var globalAllowlist = { getVideoData: getVideoData, getPlaylist: getPlaylist, getAvailablePlaybackRates: getAvailablePlaybackRates, disableCaptions: disableCaptions };
         var globalMatch = rawFunction.match(/^(\w+)\(\);?$/);
         if (globalMatch && globalMatch[1] in globalAllowlist) {
           return globalAllowlist[globalMatch[1]]();
@@ -166,6 +166,13 @@
 
       function getAvailablePlaybackRates(){
         return prepareDataForPlatform(player.getAvailablePlaybackRates());
+      }
+
+      function disableCaptions() {
+        try {
+          player.unloadModule('captions');
+          player.unloadModule('cc');
+        } catch (_) { }
       }
 
       function prepareDataForPlatform(data) {

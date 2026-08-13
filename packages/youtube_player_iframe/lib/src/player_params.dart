@@ -97,6 +97,14 @@ class YoutubePlayerParams {
   /// Specify your domain as the value. Defaults to [host] when not set.
   final String? origin;
 
+  /// Base URL used when loading the player HTML on native platforms.
+  ///
+  /// A bare host name is normalized to HTTPS. Set this to `null`, an empty
+  /// string, or `blank` to load the HTML without a base URL.
+  ///
+  /// Defaults to `miraa.app`.
+  final String? baseUrl;
+
   /// This parameter controls whether videos play inline or fullscreen in an HTML5 player on iOS.
   ///
   /// Default is true.
@@ -109,6 +117,12 @@ class YoutubePlayerParams {
 
   /// The user agent for the player.
   final String? userAgent;
+
+  /// Whether timed-text resource requests should be exposed through
+  /// [YoutubePlayerValue.timedText].
+  ///
+  /// This is supported on Android and iOS. Defaults to true.
+  final bool enableTimedTextTracking;
 
   /// Uses the privacy-enhanced `youtube-nocookie.com` domain instead of `youtube.com`.
   ///
@@ -138,9 +152,11 @@ class YoutubePlayerParams {
     this.showVideoAnnotations = true,
     this.loop = false,
     this.origin,
+    this.baseUrl = 'miraa.app',
     this.playsInline = true,
     this.strictRelatedVideos = false,
     this.userAgent,
+    this.enableTimedTextTracking = true,
     this.privacyEnhancedMode = true,
     this.videoStateUpdateInterval = 100,
   });
@@ -177,6 +193,23 @@ class YoutubePlayerParams {
       ? 'https://www.youtube-nocookie.com'
       : 'https://www.youtube.com';
 
+  /// The normalized [baseUrl] passed to the native WebView.
+  String? get resolvedBaseUrl {
+    final value = baseUrl?.trim();
+    if (value == null || value.isEmpty || value == 'blank') return null;
+
+    final candidate = value.contains('://') ? value : 'https://$value';
+    final uri = Uri.tryParse(candidate);
+    if (uri == null ||
+        !uri.hasScheme ||
+        uri.host.isEmpty ||
+        (uri.scheme != 'http' && uri.scheme != 'https')) {
+      throw FormatException('Invalid YouTube player base URL: $baseUrl');
+    }
+
+    return uri.toString();
+  }
+
   /// The serialized JSON representation of the [YoutubePlayerParams].
   String toJson() => jsonEncode(toMap());
 
@@ -201,9 +234,11 @@ class YoutubePlayerParams {
     bool? showVideoAnnotations,
     bool? loop,
     Object? origin = _sentinel,
+    Object? baseUrl = _sentinel,
     bool? playsInline,
     bool? strictRelatedVideos,
     Object? userAgent = _sentinel,
+    bool? enableTimedTextTracking,
     bool? privacyEnhancedMode,
     int? videoStateUpdateInterval,
   }) {
@@ -221,9 +256,12 @@ class YoutubePlayerParams {
       showVideoAnnotations: showVideoAnnotations ?? this.showVideoAnnotations,
       loop: loop ?? this.loop,
       origin: origin == _sentinel ? this.origin : origin as String?,
+      baseUrl: baseUrl == _sentinel ? this.baseUrl : baseUrl as String?,
       playsInline: playsInline ?? this.playsInline,
       strictRelatedVideos: strictRelatedVideos ?? this.strictRelatedVideos,
       userAgent: userAgent == _sentinel ? this.userAgent : userAgent as String?,
+      enableTimedTextTracking:
+          enableTimedTextTracking ?? this.enableTimedTextTracking,
       privacyEnhancedMode: privacyEnhancedMode ?? this.privacyEnhancedMode,
       videoStateUpdateInterval:
           videoStateUpdateInterval ?? this.videoStateUpdateInterval,

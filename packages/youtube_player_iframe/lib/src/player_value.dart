@@ -16,6 +16,9 @@ class YoutubePlayerValue {
     this.playbackQuality,
     this.error = .none,
     this.metaData = const YoutubeMetaData(),
+    this.timedText,
+    this.userAgent,
+    this.cookies,
   });
 
   /// Current fullscreen state.
@@ -41,6 +44,17 @@ class YoutubePlayerValue {
   /// Metadata for the currently loaded or cued video.
   final YoutubeMetaData metaData;
 
+  /// URL of the latest YouTube timed-text resource requested by the player.
+  final String? timedText;
+
+  /// User agent used by the WebView that requested [timedText].
+  final String? userAgent;
+
+  /// Cookie header associated with the latest [timedText] request.
+  final String? cookies;
+
+  static const Object _sentinel = Object();
+
   /// Returns a copy of this value with the given fields replaced.
   YoutubePlayerValue copyWith({
     FullScreenOption? fullScreenOption,
@@ -49,6 +63,9 @@ class YoutubePlayerValue {
     String? playbackQuality,
     YoutubeError? error,
     YoutubeMetaData? metaData,
+    Object? timedText = _sentinel,
+    Object? userAgent = _sentinel,
+    Object? cookies = _sentinel,
   }) {
     return YoutubePlayerValue(
       fullScreenOption: fullScreenOption ?? this.fullScreenOption,
@@ -57,6 +74,9 @@ class YoutubePlayerValue {
       playbackQuality: playbackQuality ?? this.playbackQuality,
       error: error ?? this.error,
       metaData: metaData ?? this.metaData,
+      timedText: timedText == _sentinel ? this.timedText : timedText as String?,
+      userAgent: userAgent == _sentinel ? this.userAgent : userAgent as String?,
+      cookies: cookies == _sentinel ? this.cookies : cookies as String?,
     );
   }
 
@@ -70,7 +90,10 @@ class YoutubePlayerValue {
             playbackRate == other.playbackRate &&
             playbackQuality == other.playbackQuality &&
             error == other.error &&
-            metaData == other.metaData;
+            metaData == other.metaData &&
+            timedText == other.timedText &&
+            userAgent == other.userAgent &&
+            cookies == other.cookies;
   }
 
   @override
@@ -81,6 +104,9 @@ class YoutubePlayerValue {
     playbackQuality,
     error,
     metaData,
+    timedText,
+    userAgent,
+    cookies,
   );
 
   @override
@@ -91,6 +117,9 @@ class YoutubePlayerValue {
         'playbackRate: $playbackRate, '
         'playbackQuality: $playbackQuality, '
         'isFullScreen: ${fullScreenOption.enabled}, '
+        'hasTimedText: ${timedText != null}, '
+        'hasUserAgent: ${userAgent != null}, '
+        'hasCookies: ${cookies?.isNotEmpty == true}, '
         'error: $error)';
   }
 }

@@ -1,4 +1,11 @@
 # Changelog
+## Unreleased
+
+- Restores configurable native player base URLs on top of the 6.0.2 IFrame
+  implementation.
+- Restores timed-text URL, user-agent, and cookie reporting on Android and iOS.
+- Restores the runtime `disableCaptions` controller method.
+
 ## 6.0.2
 **May 31, 2026**
 
