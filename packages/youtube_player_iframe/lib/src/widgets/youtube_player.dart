@@ -19,6 +19,7 @@ import '../helpers/platform.dart';
 import '../helpers/youtube_value_builder.dart';
 import '../player_params.dart';
 import '../player_value.dart';
+import 'player_loading_overlay_state.dart';
 
 /// A widget to play or stream Youtube Videos.
 class YoutubePlayer extends StatefulWidget {
@@ -628,11 +629,9 @@ class _PlayerLoadingOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     return YoutubeValueBuilder(
       controller: controller,
-      buildWhen: (o, n) => o.playerState != n.playerState,
+      buildWhen: shouldRebuildYoutubePlayerLoadingOverlay,
       builder: (context, value) {
-        final isInitializing =
-            value.playerState == PlayerState.unknown ||
-            value.playerState == PlayerState.unStarted;
+        final isInitializing = shouldShowYoutubePlayerLoadingOverlay(value);
         final fallbackColor =
             backgroundColor ?? Theme.of(context).colorScheme.surface;
         final videoId = controller.key;
